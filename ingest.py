@@ -1,14 +1,10 @@
-import os
 import argparse
 import timeit
 import box
 import yaml
-import warnings
 
 from langchain_community.vectorstores import Chroma
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
-import functools
 
 from embedding_cache import get_embedder
 
@@ -52,7 +48,11 @@ def ingest_documents(doc_text, cfg):
         cfg: Configuration object containing keys from config.yml.
     """
     # Load the embedding model using HuggingFaceEmbeddings
-    embeddings =  get_embedder(cfg.EMBEDDINGS, cfg.DEVICE, cfg.NORMALIZE_EMBEDDINGS) 
+    if not doc_text or not doc_text.strip():
+        print("⚠️  No text extracted from the provided documents. Skipping ingestion.")
+        return
+
+    embeddings = get_embedder(cfg.EMBEDDINGS, cfg.DEVICE, cfg.NORMALIZE_EMBEDDINGS)
 
     # Initialize or load the Chroma vector store
     vectorstore = Chroma(

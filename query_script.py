@@ -1,65 +1,69 @@
-import timeit
+"""Command-line utility for querying the RAG pipeline."""
+
+from __future__ import annotations
+
 import argparse
 import json
+import timeit
+from typing import Any
+
 from Applying_RAG import build_rag_pipeline
 
-def get_rag_response(query, chain):
-    """
-    This function sends a query to the QA chain and attempts to extract a JSON object from the response.
-    
-    Args:
-        query (str): The question to send to the QA chain.
-        chain: The QA chain built by build_rag_pipeline.
-    
-    Returns:
-        Either a parsed JSON object (if present) or the raw response string.
-    """
-    response = chain({'query': query})
-    res = response['result']
 
-    start_index = res.find('{')
-    end_index = res.rfind('}')
-
-    if start_index != -1 and end_index != -1 and end_index > start_index:
-        json_fragment = res[start_index:end_index + 1]
+def _extract_json_fragment(text: str) -> tuple[Any, str] | tuple[None, None]:
+    """Attempt to parse the first valid JSON object found in *text*."""
+    decoder = json.JSONDecoder()
+    for start, char in enumerate(text):
+        if char != "{":
+            continue
         try:
-            json_data = json.loads(json_fragment)
-            return json_data
-        except json.JSONDecodeError as e:
-            print(f"Error parsing JSON: {e}")
-    else:
-        print("No JSON object found in the string.")
+            obj, end = decoder.raw_decode(text[start:])
+        except json.JSONDecodeError:
+            continue
+        remainder = text[:start] + text[start + end :]
+        return obj, remainder
+    return None, None
 
-    return res
 
-if __name__ == "__main__":
+def get_rag_response(query: str, chain) -> Any:
+    """Send *query* to the QA chain and return a structured answer if present."""
+    response = chain({"query": query})
+    res = response.get("result", "")
 
-    """
-    Main entry point for the query script.
+    json_payload, remainder = _extract_json_fragment(res)
+    if json_payload is not None:
+        remainder = remainder.strip()
+        if remainder:
+            return {"data": json_payload, "extra_text": remainder}
+        return json_payload
 
-    This block parses a command-line argument (the query to send to the LLM), 
-    builds the Retrieval-Augmented Generation (RAG) pipeline, sends the query to the QA chain,
-    and then prints out the answer along with the time taken to retrieve it.
-    """
-  
+    res = res.strip()
+    if res:
+        return res
+    return ""
+
+
+def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('input',
-                        type=str,
-                        default='Who was William Howe?',
-                        help='Enter the query to pass into the LLM')
+    parser.add_argument(
+        "input",
+        type=str,
+        default="Who was William Howe?",
+        help="Enter the query to pass into the LLM",
+    )
     args = parser.parse_args()
 
-    start = timeit.default_timer()
-
     qa_chain = build_rag_pipeline()
-    print('Retrieving answer...')
-    answer = get_rag_response(args.input, qa_chain)
 
+    print("Retrieving answer...")
+    start = timeit.default_timer()
+    answer = get_rag_response(args.input, qa_chain)
     end = timeit.default_timer()
 
-    print(f'\nAnswer:\n{answer}')
-    print('=' * 50)
+    print("\nAnswer:\n", answer)
+    print("=" * 50)
     print(f"Time to retrieve answer: {end - start:.2f} seconds")
 
 
-
+if __name__ == "__main__":
+    main()

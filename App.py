@@ -9,7 +9,6 @@ import streamlit as st
 from dotenv import load_dotenv
 from PyPDF2 import PdfReader
 from pathlib import Path
-import io
 import pandas as pd
 
 from query_script import get_rag_response
@@ -82,7 +81,12 @@ def handle_userinput(user_question: str) -> None:
     answer = get_rag_response(user_question, qa_chain)
     end   = timeit.default_timer()
 
-    st.write(answer)
+    if isinstance(answer, (dict, list)):
+        st.json(answer)
+    elif isinstance(answer, str):
+        st.markdown(answer)
+    else:
+        st.write(answer)
     st.markdown(f"**Time to retrieve answer:** {end - start:.2f} s")
 
 def main() -> None:
@@ -98,11 +102,6 @@ def main() -> None:
 
     # Load configuration for ingestion
     cfg = load_cfg()
-
-    if "conversation" not in st.session_state:
-        st.session_state.conversation = None
-    if "chat_history" not in st.session_state:
-        st.session_state.chat_history = None
 
     st.header("Chat with Documents :books:")
     user_question = st.text_input("Ask a question:")
