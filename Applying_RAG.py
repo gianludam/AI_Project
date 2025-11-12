@@ -1,10 +1,5 @@
-import json
-import timeit
-import streamlit as st
 import box
 import yaml
-import nltk
-nltk.download('punkt')
 
 from langchain.llms.base import LLM
 from llama_cpp import Llama
@@ -87,9 +82,19 @@ class CustomGGUFXMLLM(LLM):
             temperature=self.temperature,
             top_p=self.top_p,
             stop=stop,
-            echo=False
+            echo=False,
         )
-        return output["choices"][0]["text"]
+
+        try:
+            choice = output["choices"][0]
+        except (KeyError, IndexError) as exc:
+            raise ValueError("Unexpected response structure from llama_cpp") from exc
+
+        text = choice.get("text")
+        if text is None:
+            raise ValueError("llama_cpp response is missing generated text")
+
+        return text
 
 #########################################
 # Embedding model loader function
@@ -131,7 +136,7 @@ def load_retriever(embedding_model, persist_directory, collection_name, vector_s
     Returns:
         Retriever: A retriever object for similarity search.
     """
-    from langchain.vectorstores import Chroma
+    from langchain_community.vectorstores import Chroma
     vectorstore = Chroma(
         persist_directory=persist_directory,
         collection_name=collection_name,
